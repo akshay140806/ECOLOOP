@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EcoLoop — Live Matching Console</title>
+<style>
+  :root{
+    --bg:#0A2E22;
+    --bg-2:#0E3A2A;
+    --panel:#123D2F;
+    --panel-2:#164838;
+    --line:#1F5A44;
+    --moss:#4C9A6B;
+    --moss-soft:#7FBB98;
+    --amber:#F2B134;
+    --amber-soft:#F7CE7C;
+    --cream:#F4F8F5;
+    --dim:#8FB3A0;
+    --food:#7FBB98;
+    --ewaste:#7FC8D8;
+    --textile:#E39BC0;
+    --radius:14px;
+    --mono: "SF Mono","Consolas","Menlo",monospace;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, #14493580, transparent),
+      radial-gradient(ellipse 900px 600px at 105% 30%, #0f4a3560, transparent),
+      var(--bg);
+    color:var(--cream);
+    font-family:var(--sans);
+    min-height:100vh;
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 28px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, #0B3325, transparent);
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand .mark{
+    width:36px;height:36px;border-radius:10px;
+    background:var(--moss);
+    display:flex;align-items:center;justify-content:center;
+    font-size:18px;
+  }
+  .brand h1{
+    font-family:var(--serif); font-size:22px; font-weight:700; margin:0;
+    letter-spacing:0.2px;
+  }
+  .brand .tag{
+    font-size:11px; letter-spacing:1.5px; text-transform:uppercase;
+    color:var(--dim); margin-top:2px;
+  }
+  .live-pill{
+    display:flex; align-items:center; gap:7px;
+    font-family:var(--mono); font-size:12px; letter-spacing:1px;
+    color:var(--amber-soft);
+    background:#1C4A34; border:1px solid #2C6A4C;
+    padding:6px 12px; border-radius:99px;
+  }
+  .dot{ width:7px;height:7px;border-radius:50%; background:var(--amber); animation:pulse 1.6s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1; box-shadow:0 0 0 0 #F2B13455;} 50%{opacity:.55; box-shadow:0 0 0 6px #F2B13400;} }
+
+  /* ---------- Stats strip ---------- */
+  .stats{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:1px;
+    background:var(--line);
+    border-bottom:1px solid var(--line);
+  }
+  .stat{
+    background:var(--bg-2);
+    padding:16px 28px;
+  }
+  .stat .label{ font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--dim); }
+  .stat .value{
+    font-family:var(--mono); font-size:30px; font-weight:600; color:var(--cream);
+    margin-top:4px; font-variant-numeric:tabular-nums;
+  }
+  .stat .value.amber{ color:var(--amber-soft); }
+  .stat .sub{ font-size:11px; color:var(--dim); margin-top:2px; }
+
+  /* ---------- Board ---------- */
+  .board{
+    display:grid;
+    grid-template-columns: 1fr 340px 1fr;
+    gap:18px;
+    padding:22px 28px;
+    align-items:start;
+  }
+  .col-head{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:12px;
+  }
+  .col-head h2{
+    font-family:var(--serif); font-size:16px; margin:0; font-weight:700;
+  }
+  .col-head .count{
+    font-family:var(--mono); font-size:12px; color:var(--dim);
+    background:var(--panel); border:1px solid var(--line);
+    padding:3px 9px; border-radius:99px;
+  }
+  .queue{
+    display:flex; flex-direction:column; gap:10px;
+    min-height:420px;
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:13px 14px;
+    position:relative;
+    animation:enter .45s ease;
+  }
+  @keyframes enter{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+  .card.matched{
+    border-color:var(--amber);
+    box-shadow:0 0 0 1px #F2B13440, 0 0 22px -4px #F2B13455;
+  }
+  .card.leaving{ animation:leave .5s ease forwards; }
+  @keyframes leave{ to{opacity:0; transform:scale(.94) translateY(-4px); } }
+
+  .tagrow{ display:flex; align-items:center; gap:8px; margin-bottom:7px; }
+  .catdot{ width:9px;height:9px;border-radius:50%; }
+  .catlabel{ font-size:10px; letter-spacing:1.2px; text-transform:uppercase; color:var(--dim); font-family:var(--mono); }
+  .urgency{
+    margin-left:auto; font-family:var(--mono); font-size:10px;
+    padding:2px 7px; border-radius:99px; border:1px solid var(--line); color:var(--dim);
+  }
+  .urgency.high{ color:#FF9E7A; border-color:#7A4030; background:#3A1E18; }
+  .org{ font-weight:700; font-size:14px; color:var(--cream); }
+  .desc{ font-size:12.5px; color:var(--dim); margin-top:2px; line-height:1.4; }
+  .qty{ font-family:var(--mono); font-size:11px; color:var(--moss-soft); margin-top:7px; }
+
+  /* ---------- Center agent panel ---------- */
+  .agent-panel{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px 16px;
+    display:flex; flex-direction:column;
+    position:sticky; top:22px;
+    min-height:420px;
+  }
+  .agent-head{ display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+  .agent-orb{
+    width:34px;height:34px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #F7CE7C, #F2B134 60%, #B9861A);
+    box-shadow:0 0 18px -2px #F2B13480;
+    flex-shrink:0;
+  }
+  .agent-orb.thinking{ animation:spin 2.2s linear infinite; }
+  @keyframes spin{ from{filter:hue-rotate(0deg);} to{filter:hue-rotate(20deg);} }
+  .agent-title{ font-family:var(--serif); font-weight:700; font-size:15px; }
+  .agent-sub{ font-family:var(--mono); font-size:10.5px; color:var(--dim); letter-spacing:.5px;}
+
+  .agent-log{
+    margin-top:14px; flex:1;
+    display:flex; flex-direction:column-reverse;
+    gap:8px;
+    overflow:hidden;
+    font-family:var(--mono); font-size:11.5px;
+    padding-right:2px;
+  }
+  .log-line{
+    color:var(--dim); line-height:1.5;
+    animation:enter .3s ease;
+    padding-bottom:8px; border-bottom:1px dashed #1F5A4460;
+  }
+  .log-line .t{ color:#5C8A72; margin-right:6px;}
+  .log-line.match{ color:var(--amber-soft); }
+  .log-line.match .t{ color:#B9861A; }
+
+  .receipts-head{
+    margin-top:14px; padding-top:12px; border-top:1px solid var(--line);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .receipts-head h3{ font-family:var(--serif); font-size:13px; margin:0; }
+  .receipts-head .count{ font-family:var(--mono); font-size:11px; color:var(--dim); }
+
+  /* ---------- Overlay for match beams ---------- */
+  #beamLayer{ position:fixed; inset:0; pointer-events:none; z-index:40; }
+  .beam-label{
+    position:fixed; font-family:var(--mono); font-size:12px; color:var(--amber-soft);
+    background:#0E3A2AEE; border:1px solid #F2B13460; padding:3px 9px; border-radius:99px;
+    transform:translate(-50%,-50%); z-index:41; animation:floatUp 1.4s ease forwards;
+    white-space:nowrap;
+  }
+  @keyframes floatUp{ 0%{opacity:0; transform:translate(-50%,-40%);} 15%{opacity:1;} 100%{opacity:0; transform:translate(-50%,-140%);} }
+
+  /* ---------- Completed strip ---------- */
+  .completed{
+    padding:0 28px 30px;
+  }
+  .completed h2{ font-family:var(--serif); font-size:16px; margin:0 0 12px; }
+  .rlist{ display:flex; flex-direction:column; gap:8px; }
+  .rrow{
+    display:grid; grid-template-columns:110px 1fr 1fr 90px 100px;
+    gap:10px; align-items:center;
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:10px 14px; font-size:12.5px;
+    animation:enter .4s ease;
+  }
+  .rrow .time{ font-family:var(--mono); color:var(--dim); font-size:11px; }
+  .rrow .arrow{ color:var(--moss-soft); }
+  .rrow .kg{ font-family:var(--mono); color:var(--amber-soft); text-align:right; }
+  .rrow .co2{ font-family:var(--mono); color:var(--moss-soft); text-align:right; }
+  .empty-hint{ color:var(--dim); font-size:12.5px; font-style:italic; padding:14px 0; }
+
+  footer{
+    text-align:center; color:var(--dim); font-size:11px; padding:18px;
+    border-top:1px solid var(--line);
+  }
+  footer b{ color:var(--moss-soft); }
+
+  ::-webkit-scrollbar{ width:0; height:0; }
+
+  @media (max-width: 980px){
+    .board{ grid-template-columns:1fr; }
+    .agent-panel{ position:static; order:-1; }
+    .stats{ grid-template-columns:repeat(2,1fr); }
+    .rrow{ grid-template-columns:1fr; row-gap:4px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="mark">♻️</div>
+      <div>
+        <h1>EcoLoop</h1>
+        <div class="tag">Live Matching Console — Demo Mode</div>
+      </div>
+    </div>
+    <div class="live-pill"><span class="dot"></span> SIMULATION RUNNING</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="label">Material diverted</div>
+      <div class="value" id="statKg">0 kg</div>
+      <div class="sub">from landfill this session</div>
+    </div>
+    <div class="stat">
+      <div class="label">CO&sub2;e saved</div>
+      <div class="value amber" id="statCo2">0 kg</div>
+      <div class="sub">estimated emissions avoided</div>
+    </div>
+    <div class="stat">
+      <div class="label">Matches completed</div>
+      <div class="value" id="statMatches">0</div>
+      <div class="sub">supply ↔ demand pairs</div>
+    </div>
+    <div class="stat">
+      <div class="label">Avg. time-to-match</div>
+      <div class="value" id="statTime">—</div>
+      <div class="sub">listing to confirmed pickup</div>
+    </div>
+  </div>
+
+  <div class="board">
+    <div>
+      <div class="col-head">
+        <h2>Supply queue</h2>
+        <span class="count" id="supplyCount">0 open</span>
+      </div>
+      <div class="queue" id="supplyQueue"></div>
+    </div>
+
+    <div class="agent-panel">
+      <div class="agent-head">
+        <div class="agent-orb" id="agentOrb"></div>
+        <div>
+          <div class="agent-title">Matchmaker Agent</div>
+          <div class="agent-sub" id="agentStatus">SCANNING OPEN LISTINGS…</div>
+        </div>
+      </div>
+      <div class="agent-log" id="agentLog"></div>
+    </div>
+
+    <div>
+      <div class="col-head">
+        <h2>Demand queue</h2>
+        <span class="count" id="demandCount">0 open</span>
+      </div>
+      <div class="queue" id="demandQueue"></div>
+    </div>
+  </div>
+
+  <div class="completed">
+    <h2>Carbon-saved receipts</h2>
+    <div class="rlist" id="receiptList">
+      <div class="empty-hint">Matches will appear here as the agent confirms them…</div>
+    </div>
+  </div>
+
+  <footer>Built for <b>Technology for Sustainable Society</b> — all listings and matches on this screen are simulated for demo purposes.</footer>
+
+  <div id="beamLayer"></div>
+
+<script>
+/* ---------------- Data ---------------- */
+const CATS = {
+  food:    { label: "Food",     color: "var(--food)",    factor: 2.5, unitLabel: "kg" },
+  ewaste:  { label: "E-waste",  color: "var(--ewaste)",  factor: 18,  unitLabel: "units" },
+  textile: { label: "Textile",  color: "var(--textile)", factor: 8,   unitLabel: "kg" },
+};
+
+const SUPPLY_POOL = [
+  { cat:"food", org:"Green Leaf Café", desc:"Surplus vegetable curry, still warm", qty:"8 kg", urgent:true },
+  { cat:"food", org:"Daily Bread Bakery", desc:"Unsold sourdough & rolls", qty:"15 units", urgent:true },
+  { cat:"food", org:"FreshMart Grocery", desc:"Overripe produce crate", qty:"20 kg", urgent:false },
+  { cat:"food", org:"Spice Route Kitchen", desc:"End-of-shift rice & curry trays", qty:"11 kg", urgent:true },
+  { cat:"ewaste", org:"TechHub Coworking", desc:"Retired laptops, working condition", qty:"6 units", urgent:false },
+  { cat:"ewaste", org:"CityElectronics Store", desc:"Old smartphone trade-in batch", qty:"12 units", urgent:false },
+  { cat:"ewaste", org:"BrightOffice Supplies", desc:"Decommissioned monitors", qty:"4 units", urgent:false },
+  { cat:"textile", org:"Urban Threads Retail", desc:"End-of-season fabric offcuts", qty:"30 kg", urgent:false },
+  { cat:"textile", org:"StitchWorks Factory", desc:"Sample garments, unsold line", qty:"18 units", urgent:false },
+];
+
+const DEMAND_POOL = [
+  { cat:"food", org:"Hope Kitchen NGO", desc:"Cooked meals for evening shelter", cap:"10 kg/day" },
+  { cat:"food", org:"Community Fridge Collective", desc:"Fresh produce for local fridges", cap:"25 kg/day" },
+  { cat:"food", org:"Sunrise Relief Center", desc:"Ready meals for outreach vans", cap:"12 kg/day" },
+  { cat:"ewaste", org:"ReCycle Tech Co-op", desc:"Devices for refurbishing program", cap:"8 units/day" },
+  { cat:"ewaste", org:"Digital Access Trust", desc:"Laptops for student refurb drive", cap:"5 units/day" },
+  { cat:"textile", org:"ThreadAgain Upcyclers", desc:"Fabric scraps for new product line", cap:"20 kg/day" },
+  { cat:"textile", org:"Second Stitch Studio", desc:"Sample garments for repair & resale", cap:"15 units/day" },
+];
+
+/* ---------------- State ---------------- */
+let supply = [];
+let demand = [];
+let totalKg = 0, totalCo2 = 0, totalMatches = 0, matchTimes = [];
+let idCounter = 0;
+
+const supplyQueueEl = document.getElementById("supplyQueue");
+const demandQueueEl = document.getElementById("demandQueue");
+const agentLogEl = document.getElementById("agentLog");
+const agentOrb = document.getElementById("agentOrb");
+const agentStatus = document.getElementById("agentStatus");
+const receiptList = document.getElementById("receiptList");
+
+function fmtKg(n){ return n.toLocaleString(undefined,{maximumFractionDigits:0}) + " kg"; }
+
+function render(){
+  supplyQueueEl.innerHTML = supply.map(cardHTML).join("");
+  demandQueueEl.innerHTML = demand.map(cardHTML).join("");
+  document.getElementById("supplyCount").textContent = supply.length + " open";
+  document.getElementById("demandCount").textContent = demand.length + " open";
+  document.getElementById("statKg").textContent = fmtKg(totalKg);
+  document.getElementById("statCo2").textContent = fmtKg(totalCo2);
+  document.getElementById("statMatches").textContent = totalMatches;
+  if(matchTimes.length){
+    const avg = matchTimes.reduce((a,b)=>a+b,0)/matchTimes.length;
+    document.getElementById("statTime").textContent = avg.toFixed(1) + "s";
+  }
+}
+
+function cardHTML(item){
+  const c = CATS[item.cat];
+  return `<div class="card ${item.matched?'matched':''}" id="card-${item.id}">
+    <div class="tagrow">
+      <span class="catdot" style="background:${c.color}"></span>
+      <span class="catlabel">${c.label}</span>
+      ${item.urgent ? '<span class="urgency high">urgent</span>' : ''}
+    </div>
+    <div class="org">${item.org}</div>
+    <div class="desc">${item.desc}</div>
+    <div class="qty">${item.qty || item.cap}</div>
+  </div>`;
+}
+
+function addLog(text, isMatch=false){
+  const line = document.createElement("div");
+  line.className = "log-line" + (isMatch ? " match" : "");
+  const time = new Date().toLocaleTimeString([], {hour12:false});
+  line.innerHTML = `<span class="t">${time}</span>${text}`;
+  agentLogEl.prepend(line);
+  while(agentLogEl.children.length > 7) agentLogEl.removeChild(agentLogEl.lastChild);
+}
+
+function spawnSupply(){
+  const pick = SUPPLY_POOL[Math.floor(Math.random()*SUPPLY_POOL.length)];
+  const item = { ...pick, id: ++idCounter, matched:false, ts: Date.now() };
+  supply.push(item);
+  addLog(`New listing from <b>${item.org}</b> — ${item.qty}`);
+  render();
+}
+
+function spawnDemand(){
+  const pick = DEMAND_POOL[Math.floor(Math.random()*DEMAND_POOL.length)];
+  const item = { ...pick, id: ++idCounter, matched:false, ts: Date.now() };
+  demand.push(item);
+  addLog(`<b>${item.org}</b> registered capacity — ${item.cap}`);
+  render();
+}
+
+function centerOf(el){
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width/2, y: r.top + r.height/2 };
+}
+
+function drawBeam(fromEl, toEl, label){
+  const layer = document.getElementById("beamLayer");
+  const a = centerOf(fromEl), b = centerOf(toEl);
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("width", window.innerWidth);
+  svg.setAttribute("height", window.innerHeight);
+  svg.style.position = "fixed"; svg.style.inset = "0";
+
+  const midX = (a.x+b.x)/2, midY = Math.min(a.y,b.y) - 60;
+  const path = document.createElementNS(svgNS,"path");
+  const d = `M ${a.x} ${a.y} Q ${midX} ${midY} ${b.x} ${b.y}`;
+  path.setAttribute("d", d);
+  path.setAttribute("fill","none");
+  path.setAttribute("stroke","#F2B134");
+  path.setAttribute("stroke-width","2");
+  path.setAttribute("stroke-dasharray","6 6");
+  path.setAttribute("opacity","0.9");
+  svg.appendChild(path);
+  layer.appendChild(svg);
+
+  const label_el = document.createElement("div");
+  label_el.className = "beam-label";
+  label_el.style.left = midX + "px";
+  label_el.style.top = midY + "px";
+  label_el.textContent = label;
+  layer.appendChild(label_el);
+
+  setTimeout(()=>{ svg.remove(); label_el.remove(); }, 1400);
+}
+
+function tryMatch(){
+  if(supply.length === 0 || demand.length === 0) return;
+
+  agentStatus.textContent = "EVALUATING CANDIDATE PAIRS…";
+  agentOrb.classList.add("thinking");
+
+  setTimeout(()=>{
+    // find first compatible pair (same category)
+    let sIdx = -1, dIdx = -1;
+    for(let i=0;i<supply.length;i++){
+      const j = demand.findIndex(d => d.cat === supply[i].cat);
+      if(j !== -1){ sIdx = i; dIdx = j; break; }
+    }
+    agentOrb.classList.remove("thinking");
+
+    if(sIdx === -1){
+      agentStatus.textContent = "SCANNING OPEN LISTINGS…";
+      return;
+    }
+
+    const s = supply[sIdx], d = demand[dIdx];
+    const sEl = document.getElementById(`card-${s.id}`);
+    const dEl = document.getElementById(`card-${d.id}`);
+    const c = CATS[s.cat];
+
+    const kg = c.unitLabel === "kg"
+      ? parseFloat(s.qty) || (8 + Math.random()*12)
+      : (parseInt(s.qty) || 4) * 4.5;
+    const co2Round = c.unitLabel === "kg"
+      ? Math.round(kg * c.factor)
+      : Math.round((parseInt(s.qty) || 4) * c.factor);
+
+    if(sEl && dEl){
+      sEl.classList.add("matched");
+      dEl.classList.add("matched");
+      drawBeam(sEl, dEl, `↻ matching ${Math.round(kg)} ${c.unitLabel==='kg'?'kg':'units'}`);
+    }
+
+    agentStatus.textContent = "MATCH CONFIRMED — ROUTING PICKUP…";
+    addLog(`<b>Match:</b> ${s.org} → ${d.org} (${c.label.toLowerCase()})`, true);
+
+    const timeToMatch = ((Date.now() - s.ts)/1000);
+    matchTimes.push(Math.min(timeToMatch, 45));
+
+    setTimeout(()=>{
+      if(sEl) sEl.classList.add("leaving");
+      if(dEl) dEl.classList.add("leaving");
+
+      totalKg += kg;
+      totalCo2 += co2Round;
+      totalMatches += 1;
+
+      addReceipt(s, d, kg, co2Round, c);
+
+      setTimeout(()=>{
+        supply = supply.filter(x=>x.id!==s.id);
+        demand = demand.filter(x=>x.id!==d.id);
+        render();
+        agentStatus.textContent = "SCANNING OPEN LISTINGS…";
+      }, 480);
+    }, 900);
+
+  }, 850);
+}
+
+function addReceipt(s,d,kg,co2,c){
+  const empty = receiptList.querySelector(".empty-hint");
+  if(empty) empty.remove();
+  const row = document.createElement("div");
+  row.className = "rrow";
+  const time = new Date().toLocaleTimeString([], {hour12:false});
+  row.innerHTML = `
+    <div class="time">${time}</div>
+    <div>${s.org}</div>
+    <div><span class="arrow">→</span> ${d.org}</div>
+    <div class="kg">${Math.round(kg)} ${c.unitLabel==='kg'?'kg':'u'}</div>
+    <div class="co2">−${co2} kg CO₂e</div>
+  `;
+  receiptList.prepend(row);
+  while(receiptList.children.length > 6) receiptList.removeChild(receiptList.lastChild);
+}
+
+/* ---------------- Bootstrap + loop ---------------- */
+for(let i=0;i<3;i++) spawnSupply();
+for(let i=0;i<2;i++) spawnDemand();
+render();
+addLog("Matchmaker Agent initialized. Watching supply and demand queues…");
+
+setInterval(spawnSupply, 3200);
+setInterval(spawnDemand, 4600);
+setInterval(tryMatch, 5200);
+
+window.addEventListener("resize", render);
+</script>
+</body>
+</html>
